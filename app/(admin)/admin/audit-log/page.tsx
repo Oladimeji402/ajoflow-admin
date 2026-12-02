@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ChevronRight, Clock3, Download, RotateCcw, ShieldCheck, X } from 'lucide-react';
 import { useToast } from '@/components/ui/Toast';
 import { notifyError } from '@/lib/toast';
+import { cachedFetch } from '@/lib/cached-fetch';
 
 type AuditRow = {
     id: string;
@@ -87,7 +88,7 @@ export default function AdminAuditLogPage() {
             if (fromDate) params.set('from', fromDate);
             if (toDate) params.set('to', toDate);
 
-            const response = await fetch(`/api/admin/audit-log?${params.toString()}`, { cache: 'no-store' });
+            const response = await cachedFetch(`/api/admin/audit-log?${params.toString()}`);
             const payload = await response.json();
             if (!response.ok) {
                 throw new Error(payload.error || 'Unable to load audit log.');

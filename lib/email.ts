@@ -9,7 +9,7 @@ export async function sendEmail({
     to,
     subject,
     body,
-    from = 'Ajo Pay <noreply@ajopay.com>',
+    from = 'AjoFlow <noreply@ajoflow.com>',
 }: {
     to: string;
     subject: string;
@@ -58,13 +58,13 @@ export async function sendWelcomeEmail(email: string, name: string) {
     }
 
     const userName = name || 'there';
-    const subject = 'Welcome to Ajo Pay! 🎉';
+    const subject = 'Welcome to AjoFlow! 🎉';
     const body = `
         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
-            <h1 style="color: #1e3a8a;">Welcome to Ajo Pay, ${userName}!</h1>
+            <h1 style="color: #1e3a8a;">Welcome to AjoFlow, ${userName}!</h1>
             <p style="font-size: 16px; line-height: 1.6;">
                 We're excited to have you join our community savings platform. 
-                Ajo Pay makes it easy to save with friends, family, and trusted groups.
+                AjoFlow makes it easy to save with friends, family, and trusted groups.
             </p>
             <h2 style="color: #1e3a8a; margin-top: 30px;">Getting Started</h2>
             <ul style="font-size: 16px; line-height: 1.8;">
@@ -74,7 +74,7 @@ export async function sendWelcomeEmail(email: string, name: string) {
                 <li>Track all your contributions in one place</li>
             </ul>
             <div style="margin: 40px 0; text-align: center;">
-                <a href="${process.env.NEXT_PUBLIC_APP_URL || 'https://ajopay.com'}/dashboard" 
+                <a href="${process.env.NEXT_PUBLIC_APP_URL || 'https://ajoflow.com'}/dashboard" 
                    style="background-color: #1e3a8a; color: white; padding: 14px 28px; 
                           text-decoration: none; border-radius: 8px; font-weight: bold; 
                           display: inline-block;">
@@ -86,14 +86,14 @@ export async function sendWelcomeEmail(email: string, name: string) {
             </p>
             <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 30px 0;">
             <p style="font-size: 12px; color: #94a3b8; text-align: center;">
-                © ${new Date().getFullYear()} Ajo Pay. All rights reserved.
+                © ${new Date().getFullYear()} AjoFlow. All rights reserved.
             </p>
         </div>
     `;
 
     try {
         const { data, error } = await resend.emails.send({
-            from: 'Ajo Pay <onboarding@ajopay.com>',
+            from: 'AjoFlow <onboarding@ajoflow.com>',
             to: email,
             subject,
             html: body,

@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { BarChart3, Loader2 } from 'lucide-react';
 import { useToast } from '@/components/ui/Toast';
 import { notifyError } from '@/lib/toast';
+import { cachedFetch } from '@/lib/cached-fetch';
 
 type FrequencyFilter = 'all' | 'daily' | 'weekly' | 'monthly';
 
@@ -55,7 +56,7 @@ export default function AdminMarketerTaskProgressPage() {
     setLoading(true);
     try {
       const qs = frequency === 'all' ? '' : `?frequency=${frequency}`;
-      const res = await fetch(`/api/admin/marketers/tasks/progress${qs}`, { cache: 'no-store' });
+      const res = await cachedFetch(`/api/admin/marketers/tasks/progress${qs}`);
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || 'Failed to load progress.');
       setData(json.data as ProgressPayload);

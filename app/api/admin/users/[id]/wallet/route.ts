@@ -115,11 +115,11 @@ export async function POST(request: Request, context: Context) {
         });
 
         actionDescription = `Wallet credited with ₦${amount.toLocaleString()}: ${reason}`;
-        emailSubject = "Wallet Credit - AjoPay";
+        emailSubject = "Wallet Credit - AjoFlow";
         emailBody = `
 Dear ${currentUser.name || "User"},
 
-Your AjoPay wallet has been credited by our admin team.
+Your AjoFlow wallet has been credited by our admin team.
 
 Amount: ₦${amount.toLocaleString("en-NG")}
 Previous Balance: ₦${currentBalance.toLocaleString("en-NG")}
@@ -132,7 +132,7 @@ Reference: ${adjustmentRef}
 This credit is now available for use in your account.
 
 Best regards,
-The AjoPay Team
+The AjoFlow Team
         `.trim();
         break;
       }
@@ -180,11 +180,11 @@ The AjoPay Team
         });
 
         actionDescription = `Wallet debited ₦${amount.toLocaleString()}: ${reason}`;
-        emailSubject = "Wallet Debit - AjoPay";
+        emailSubject = "Wallet Debit - AjoFlow";
         emailBody = `
 Dear ${currentUser.name || "User"},
 
-Your AjoPay wallet has been debited by our admin team.
+Your AjoFlow wallet has been debited by our admin team.
 
 Amount: ₦${amount.toLocaleString("en-NG")}
 Previous Balance: ₦${currentBalance.toLocaleString("en-NG")}
@@ -197,7 +197,7 @@ Reference: ${adjustmentRef}
 If you have any questions about this debit, please contact our support team.
 
 Best regards,
-The AjoPay Team
+The AjoFlow Team
         `.trim();
         break;
       }
@@ -208,11 +208,11 @@ The AjoPay Team
         // For now, we'll just log the intention
         
         actionDescription = `Wallet freeze requested: ${reason}`;
-        emailSubject = "Wallet Temporarily Frozen - AjoPay";
+        emailSubject = "Wallet Temporarily Frozen - AjoFlow";
         emailBody = `
 Dear ${currentUser.name || "User"},
 
-Your AjoPay wallet has been temporarily frozen by our admin team.
+Your AjoFlow wallet has been temporarily frozen by our admin team.
 
 Reason: ${reason}
 
@@ -226,7 +226,7 @@ Your current balance (₦${currentBalance.toLocaleString("en-NG")}) is safe and 
 If you have any questions, please contact our support team.
 
 Best regards,
-The AjoPay Team
+The AjoFlow Team
         `.trim();
 
         // For now, return a message indicating this feature is pending
@@ -247,11 +247,11 @@ The AjoPay Team
         // TODO: Implement wallet unfreeze functionality
         
         actionDescription = `Wallet unfreeze requested: ${reason}`;
-        emailSubject = "Wallet Unfrozen - AjoPay";
+        emailSubject = "Wallet Unfrozen - AjoFlow";
         emailBody = `
 Dear ${currentUser.name || "User"},
 
-Your AjoPay wallet has been unfrozen by our admin team.
+Your AjoFlow wallet has been unfrozen by our admin team.
 
 Note: ${reason}
 
@@ -265,7 +265,7 @@ Your balance: ₦${currentBalance.toLocaleString("en-NG")}
 Welcome back!
 
 Best regards,
-The AjoPay Team
+The AjoFlow Team
         `.trim();
 
         // For now, return a message indicating this feature is pending

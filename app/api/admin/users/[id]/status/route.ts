@@ -98,11 +98,11 @@ export async function POST(request: Request, context: Context) {
         };
 
         actionDescription = `Account suspended: ${reason}`;
-        emailSubject = "Account Suspended - AjoPay";
+        emailSubject = "Account Suspended - AjoFlow";
         emailBody = `
 Dear ${currentUser.name || "User"},
 
-Your AjoPay account has been suspended by our admin team.
+Your AjoFlow account has been suspended by our admin team.
 
 Reason: ${reason}
 
@@ -115,7 +115,7 @@ While your account is suspended, you will not be able to:
 If you believe this is an error or would like to appeal, please contact our support team.
 
 Best regards,
-The AjoPay Team
+The AjoFlow Team
         `.trim();
         break;
 
@@ -136,11 +136,11 @@ The AjoPay Team
         };
 
         actionDescription = `Account reactivated${reason ? `: ${reason}` : ""}`;
-        emailSubject = "Account Reactivated - AjoPay";
+        emailSubject = "Account Reactivated - AjoFlow";
         emailBody = `
 Dear ${currentUser.name || "User"},
 
-Good news! Your AjoPay account has been reactivated.
+Good news! Your AjoFlow account has been reactivated.
 
 You can now:
 - Make deposits and contributions
@@ -153,7 +153,7 @@ ${reason ? `Note: ${reason}` : ""}
 Welcome back!
 
 Best regards,
-The AjoPay Team
+The AjoFlow Team
         `.trim();
         break;
 
@@ -207,11 +207,11 @@ The AjoPay Team
         };
 
         actionDescription = `Account permanently closed${reason ? `: ${reason}` : ""}`;
-        emailSubject = "Account Closed - AjoPay";
+        emailSubject = "Account Closed - AjoFlow";
         emailBody = `
 Dear ${currentUser.name || "User"},
 
-Your AjoPay account has been permanently closed.
+Your AjoFlow account has been permanently closed.
 
 ${reason ? `Reason: ${reason}` : ""}
 
@@ -220,7 +220,7 @@ Your account data will be retained as per our data retention policy for legal an
 If you have any questions, please contact our support team.
 
 Best regards,
-The AjoPay Team
+The AjoFlow Team
         `.trim();
         break;
 

@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState, useMemo } from 'react';
 import { Loader2, Users, Wallet, PiggyBank, TrendingUp, ChevronLeft, ChevronRight } from 'lucide-react';
+import { cachedFetch } from '@/lib/cached-fetch';
 
 type SavingsPlanRow = {
   plan_id: string;
@@ -79,7 +80,7 @@ export default function AdminSavingsOverviewPage() {
       setLoading(true);
       setError('');
       try {
-        const res = await fetch('/api/admin/savings-overview', { cache: 'no-store' });
+        const res = await cachedFetch('/api/admin/savings-overview');
         const json = await res.json();
         if (!res.ok) throw new Error(json.error || 'Failed to load savings overview.');
         setData(json.data);

@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import { Activity, ArrowLeft, Banknote } from 'lucide-react';
+import { cachedFetch } from '@/lib/cached-fetch';
 
 type UserActivity = {
     id: string;
@@ -35,7 +36,7 @@ export default function UserActivityPage() {
     const [activities, setActivities] = useState<UserActivity[]>([]);
 
     const loadActivities = useCallback(async () => {
-        const res = await fetch(`/api/admin/users/${id}`, { cache: 'no-store' });
+        const res = await cachedFetch(`/api/admin/users/${id}`);
         const json = await res.json();
         if (!res.ok) throw new Error(json.error || 'Failed to load user.');
         

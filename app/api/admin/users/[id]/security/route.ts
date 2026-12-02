@@ -79,11 +79,11 @@ export async function POST(request: Request, context: Context) {
         }
 
         actionDescription = `Password reset initiated${reason ? `: ${reason}` : ""}`;
-        emailSubject = "Password Reset Required - AjoPay";
+        emailSubject = "Password Reset Required - AjoFlow";
         emailBody = `
 Dear ${currentUser.name || "User"},
 
-A password reset has been initiated for your AjoPay account by our admin team.
+A password reset has been initiated for your AjoFlow account by our admin team.
 
 ${reason ? `Reason: ${reason}` : "This is a security measure to protect your account."}
 
@@ -95,7 +95,7 @@ This link will expire in 24 hours.
 If you did not request this reset, please contact our support team immediately.
 
 Best regards,
-The AjoPay Team
+The AjoFlow Team
         `.trim();
 
         response = {
@@ -116,11 +116,11 @@ The AjoPay Team
         const revokedCount = result.data || 0;
 
         actionDescription = `Revoked ${revokedCount} active session(s)${reason ? `: ${reason}` : ""}`;
-        emailSubject = "Security Alert: All Sessions Terminated - AjoPay";
+        emailSubject = "Security Alert: All Sessions Terminated - AjoFlow";
         emailBody = `
 Dear ${currentUser.name || "User"},
 
-For security reasons, all active sessions on your AjoPay account have been terminated by our admin team.
+For security reasons, all active sessions on your AjoFlow account have been terminated by our admin team.
 
 ${reason ? `Reason: ${reason}` : "This is a precautionary security measure."}
 
@@ -129,7 +129,7 @@ You will need to log in again to access your account.
 If you notice any suspicious activity, please contact our support team immediately.
 
 Best regards,
-The AjoPay Team
+The AjoFlow Team
         `.trim();
 
         response = {
@@ -158,11 +158,11 @@ The AjoPay Team
         if (updateError) return badRequestResponse(updateError.message);
 
         actionDescription = `Account unlocked${reason ? `: ${reason}` : ""}`;
-        emailSubject = "Account Unlocked - AjoPay";
+        emailSubject = "Account Unlocked - AjoFlow";
         emailBody = `
 Dear ${currentUser.name || "User"},
 
-Your AjoPay account has been unlocked by our admin team.
+Your AjoFlow account has been unlocked by our admin team.
 
 ${reason ? `Note: ${reason}` : "You can now log in to your account."}
 
@@ -171,7 +171,7 @@ For your security, please ensure you are using a strong, unique password.
 If you continue to experience login issues, please contact our support team.
 
 Best regards,
-The AjoPay Team
+The AjoFlow Team
         `.trim();
 
         response = {
@@ -187,18 +187,18 @@ The AjoPay Team
         // TODO: Implement 2FA enablement
         // For now, just log the intention
         actionDescription = `2FA enablement requested${reason ? `: ${reason}` : ""}`;
-        emailSubject = "Two-Factor Authentication Update - AjoPay";
+        emailSubject = "Two-Factor Authentication Update - AjoFlow";
         emailBody = `
 Dear ${currentUser.name || "User"},
 
-Two-factor authentication (2FA) has been enabled on your AjoPay account for enhanced security.
+Two-factor authentication (2FA) has been enabled on your AjoFlow account for enhanced security.
 
 ${reason ? `Note: ${reason}` : ""}
 
 You will need to set up your authenticator app on your next login.
 
 Best regards,
-The AjoPay Team
+The AjoFlow Team
         `.trim();
 
         response = {
@@ -213,18 +213,18 @@ The AjoPay Team
         // TODO: Implement 2FA disablement
         // For now, just log the intention
         actionDescription = `2FA disablement requested${reason ? `: ${reason}` : ""}`;
-        emailSubject = "Two-Factor Authentication Disabled - AjoPay";
+        emailSubject = "Two-Factor Authentication Disabled - AjoFlow";
         emailBody = `
 Dear ${currentUser.name || "User"},
 
-Two-factor authentication (2FA) has been disabled on your AjoPay account by our admin team.
+Two-factor authentication (2FA) has been disabled on your AjoFlow account by our admin team.
 
 ${reason ? `Reason: ${reason}` : ""}
 
 Please note that disabling 2FA makes your account less secure. We recommend re-enabling it as soon as possible.
 
 Best regards,
-The AjoPay Team
+The AjoFlow Team
         `.trim();
 
         response = {

@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useToast } from '@/components/ui/Toast';
 import { notifyError } from '@/lib/toast';
+import { cachedFetch } from '@/lib/cached-fetch';
 
 type LoginAttempt = {
     id: string;
@@ -72,7 +73,7 @@ export default function AdminSecurityPage() {
             if (outcome !== 'all') params.set('outcome', outcome);
             if (email.trim()) params.set('email', email.trim().toLowerCase());
 
-            const response = await fetch(`/api/admin/auth/login-attempts?${params.toString()}`, { cache: 'no-store' });
+            const response = await cachedFetch(`/api/admin/auth/login-attempts?${params.toString()}`);
             const payload = await response.json();
 
             if (!response.ok) {
