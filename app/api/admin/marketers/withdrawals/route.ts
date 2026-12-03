@@ -106,12 +106,14 @@ export async function PATCH(request: Request) {
         reviewed_by: auth.user.id,
       })
       .eq("id", id)
+      .eq("status", existing.status) // compare-and-set: if another admin changed it meanwhile, nothing is updated
       .select(
         "id, marketer_id, status, user_count, rate_per_user, amount, bank_name, bank_account_number, bank_account_name, rejection_reason, created_at, reviewed_at",
       )
-      .single();
+      .maybeSingle();
 
     if (updateError) return badRequestResponse(updateError.message);
+    if (!updated) return NextResponse.json({ error: "This withdrawal was just changed by someone else. Refresh and check its status." }, { status: 409 });
 
     // Free users for re-claim if rejected
     if (nextStatus === "rejected") {

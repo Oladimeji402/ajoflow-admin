@@ -62,7 +62,9 @@ export function UserAccountActions({
   const [modalState, setModalState] = useState<ModalState>({ type: 'none' });
   const [isLoading, setIsLoading] = useState(false);
 
-  const closeModal = () => setModalState({ type: 'none' });
+  // One key per wallet-adjustment attempt. A double click or a retry reuses it, so it can never apply twice.
+  const [adjustKey, setAdjustKey] = useState(() => crypto.randomUUID());
+  const closeModal = () => { setModalState({ type: 'none' }); setAdjustKey(crypto.randomUUID()); };
 
   const handleAction = async (endpoint: string, body: Record<string, unknown>) => {
     setIsLoading(true);
@@ -290,6 +292,7 @@ export function UserAccountActions({
               if (!formData) return;
               await handleAction(`/api/admin/users/${userId}/wallet`, {
                 action: 'credit',
+                idempotencyKey: adjustKey,
                 amount: formData.amount,
                 reason: formData.reason,
                 notifyUser: true,
@@ -331,6 +334,7 @@ export function UserAccountActions({
               if (!formData) return;
               await handleAction(`/api/admin/users/${userId}/wallet`, {
                 action: 'debit',
+                idempotencyKey: adjustKey,
                 amount: formData.amount,
                 reason: formData.reason,
                 notifyUser: true,

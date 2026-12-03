@@ -145,6 +145,7 @@ export const AdminLayout = ({ children }: AdminLayoutProps) => {
         ...(process.env.NEXT_PUBLIC_COOPERATIVES_PREVIEW === 'true' ? [{ name: 'Cooperatives', icon: Landmark, path: '/admin/cooperatives' }] : []),
         { name: 'Savings Overview', icon: PiggyBank, path: '/admin/savings-overview' },
         { name: 'Settlements', icon: Wallet, path: '/admin/settlements' },
+        { name: 'Wallet adjustments', icon: Wallet, path: '/admin/wallet-adjustments' },
         { name: 'Payouts', icon: Banknote, path: '/admin/payouts', badge: pendingPayoutsCount },
         { name: 'Communications', icon: Mail, path: '/admin/communications' },
         { name: 'Support', icon: MessageSquare, path: '/admin/support', badge: openSupportCasesCount },

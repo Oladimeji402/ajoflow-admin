@@ -9,6 +9,8 @@ const walletAdjustmentSchema = z.object({
   amount: z.number().positive("Amount must be positive").optional(),
   reason: z.string().min(10, "Justification must be at least 10 characters"),
   notifyUser: z.boolean().optional().default(true),
+  // One per click intent (the browser creates it). A repeat of the same click can never apply twice.
+  idempotencyKey: z.string().regex(/^[A-Za-z0-9-]{8,64}$/, "Missing request key. Reload the page and try again.").optional(),
 });
 
 type Context = { params: Promise<{ id: string }> };
@@ -29,6 +31,7 @@ export async function POST(request: Request, context: Context) {
     const auth = await requireAdmin();
     if (auth.error || !auth.user) return auth.error;
     
+    const adminId = auth.user.id;
     const { id: userId } = await context.params;
 
     // Parse request body
@@ -45,7 +48,7 @@ export async function POST(request: Request, context: Context) {
       return badRequestResponse(message);
     }
 
-    const { action, amount, reason, notifyUser } = parsed.data;
+    const { action, amount, reason, notifyUser, idempotencyKey } = parsed.data;
 
     // Validate amount is provided for credit/debit
     if ((action === "credit" || action === "debit") && !amount) {
@@ -54,6 +57,58 @@ export async function POST(request: Request, context: Context) {
 
     // Use admin client to bypass RLS
     const adminSupabase = createSupabaseAdminClient();
+
+    // Credits and debits go through ONE locked, idempotent database function. It enforces the hard cap, re-checks the balance
+    // under a row lock, and queues anything above the approval threshold for a SECOND admin.
+    if (action === "credit" || action === "debit") {
+      if (!idempotencyKey) return badRequestResponse("Missing request key. Reload the page and try again.");
+      const { data, error } = await adminSupabase.rpc("admin_wallet_adjust", {
+        p_actor: auth.user.id, p_user: userId, p_direction: action, p_amount: amount, p_reason: reason, p_key: idempotencyKey,
+      });
+      if (error) return serverErrorResponse(error);
+      const r = data as { ok?: boolean; code?: string; status?: string; request_id?: string; reference?: string; balance_before?: number; balance_after?: number; balance?: number } | null;
+      if (!r?.ok) {
+        const messages: Record<string, [number, string]> = {
+          forbidden: [403, "Only active admins can adjust wallets."],
+          over_hard_cap: [400, "A single adjustment cannot exceed ₦1,000,000."],
+          insufficient_balance: [400, `Insufficient balance. The user has ₦${Number(r?.balance ?? 0).toLocaleString("en-NG")}.`],
+          user_not_found: [404, "User not found."],
+          idempotency_conflict: [409, "This request key was already used with different details. Reload the page and try again."],
+          reason_too_short: [400, "Justification must be at least 10 characters."],
+          invalid_amount: [400, "Enter a valid amount."],
+        };
+        const [status, message] = messages[r?.code ?? ""] ?? [400, "The adjustment could not be completed."];
+        return NextResponse.json({ error: message, code: r?.code }, { status });
+      }
+
+      const pending = r.code === "pending_approval" || (r.code === "replayed" && r.status === "pending");
+      await logAdminAction({
+        adminId: auth.user.id, action: pending ? `wallet_${action}_requested` : `wallet_${action}`, targetType: "user", targetId: userId,
+        before: { wallet_balance: r.balance_before ?? null }, after: { wallet_balance: r.balance_after ?? null },
+        metadata: { action, amount, reason, reference: r.reference, requestId: r.request_id, status: r.status, replayed: r.code === "replayed" },
+      });
+
+      if (pending) {
+        return NextResponse.json({
+          success: true, pending: true,
+          message: `Adjustments above ₦50,000 need a second admin. Request ${r.reference} was sent for approval. The wallet has not changed yet.`,
+          data: { userId, action, amount, reference: r.reference, requestId: r.request_id, status: "pending" },
+        });
+      }
+      if (notifyUser && r.code === "applied") {
+        await adminSupabase.from("notifications").insert({
+          user_id: userId, type: "wallet_adjustment",
+          title: action === "credit" ? "Your wallet was credited" : "Your wallet was debited",
+          body: `₦${Number(amount).toLocaleString("en-NG")} ${action === "credit" ? "was added to" : "was removed from"} your wallet by our team. Reason: ${reason}. Reference ${r.reference}.`,
+          metadata: { reference: r.reference },
+        });
+      }
+      return NextResponse.json({
+        success: true,
+        message: `Wallet ${action === "credit" ? "credited with" : "debited"} ₦${Number(amount).toLocaleString("en-NG")}: ${reason}`,
+        data: { userId, action, amount, previousBalance: r.balance_before ?? null, newBalance: r.balance_after ?? null, reference: r.reference, replayed: r.code === "replayed", timestamp: new Date().toISOString() },
+      });
+    }
 
     // Get current user and wallet state
     const { data: currentUser, error: fetchError } = await adminSupabase
@@ -69,7 +124,8 @@ export async function POST(request: Request, context: Context) {
 
     // Convert wallet_balance to number (it's stored as numeric in DB)
     const currentBalance = Number(currentUser.wallet_balance || 0);
-    let newBalance = currentBalance;
+    const userEmail = currentUser.email;
+    const newBalance = currentBalance; // freeze / unfreeze do not change the balance
     let actionDescription: string;
     let emailSubject: string;
     let emailBody: string;
@@ -78,130 +134,6 @@ export async function POST(request: Request, context: Context) {
     const adjustmentRef = `ADJ-${Date.now()}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
 
     switch (action) {
-      case "credit": {
-        if (!amount || amount <= 0) {
-          return badRequestResponse("Credit amount must be positive");
-        }
-
-        newBalance = currentBalance + amount;
-
-        // Update wallet balance
-        const { error: updateError } = await adminSupabase
-          .from("profiles")
-          .update({
-            wallet_balance: newBalance,
-            updated_at: new Date().toISOString(),
-          })
-          .eq("id", userId);
-
-        if (updateError) return badRequestResponse(updateError.message);
-
-        // Create wallet ledger entry
-        await adminSupabase.from("wallet_ledger").insert({
-          user_id: userId,
-          direction: "credit",
-          amount,
-          balance_before: currentBalance,
-          balance_after: newBalance,
-          reason: `Admin adjustment: ${reason}`,
-          reference: adjustmentRef,
-          actor_type: "admin",
-          actor_id: auth.user.id,
-          metadata: {
-            admin_action: "manual_credit",
-            admin_id: auth.user.id,
-            justification: reason,
-          },
-        });
-
-        actionDescription = `Wallet credited with ₦${amount.toLocaleString()}: ${reason}`;
-        emailSubject = "Wallet Credit - AjoFlow";
-        emailBody = `
-Dear ${currentUser.name || "User"},
-
-Your AjoFlow wallet has been credited by our admin team.
-
-Amount: ₦${amount.toLocaleString("en-NG")}
-Previous Balance: ₦${currentBalance.toLocaleString("en-NG")}
-New Balance: ₦${newBalance.toLocaleString("en-NG")}
-
-Reason: ${reason}
-
-Reference: ${adjustmentRef}
-
-This credit is now available for use in your account.
-
-Best regards,
-The AjoFlow Team
-        `.trim();
-        break;
-      }
-
-      case "debit": {
-        if (!amount || amount <= 0) {
-          return badRequestResponse("Debit amount must be positive");
-        }
-
-        if (currentBalance < amount) {
-          return badRequestResponse(
-            `Insufficient balance. User has ₦${currentBalance.toLocaleString()}, cannot debit ₦${amount.toLocaleString()}`
-          );
-        }
-
-        newBalance = currentBalance - amount;
-
-        // Update wallet balance
-        const { error: updateError } = await adminSupabase
-          .from("profiles")
-          .update({
-            wallet_balance: newBalance,
-            updated_at: new Date().toISOString(),
-          })
-          .eq("id", userId);
-
-        if (updateError) return badRequestResponse(updateError.message);
-
-        // Create wallet ledger entry
-        await adminSupabase.from("wallet_ledger").insert({
-          user_id: userId,
-          direction: "debit",
-          amount,
-          balance_before: currentBalance,
-          balance_after: newBalance,
-          reason: `Admin adjustment: ${reason}`,
-          reference: adjustmentRef,
-          actor_type: "admin",
-          actor_id: auth.user.id,
-          metadata: {
-            admin_action: "manual_debit",
-            admin_id: auth.user.id,
-            justification: reason,
-          },
-        });
-
-        actionDescription = `Wallet debited ₦${amount.toLocaleString()}: ${reason}`;
-        emailSubject = "Wallet Debit - AjoFlow";
-        emailBody = `
-Dear ${currentUser.name || "User"},
-
-Your AjoFlow wallet has been debited by our admin team.
-
-Amount: ₦${amount.toLocaleString("en-NG")}
-Previous Balance: ₦${currentBalance.toLocaleString("en-NG")}
-New Balance: ₦${newBalance.toLocaleString("en-NG")}
-
-Reason: ${reason}
-
-Reference: ${adjustmentRef}
-
-If you have any questions about this debit, please contact our support team.
-
-Best regards,
-The AjoFlow Team
-        `.trim();
-        break;
-      }
-
       case "freeze": {
         // TODO: Implement wallet freeze functionality
         // This would require adding a wallet_frozen column to profiles table
@@ -288,7 +220,7 @@ The AjoFlow Team
 
     // Log admin action
     await logAdminAction({
-      adminId: auth.user.id,
+      adminId,
       action: `wallet_${action}`,
       targetType: "user",
       targetId: userId,
@@ -311,7 +243,7 @@ The AjoFlow Team
     // TODO: Send email notification to user if notifyUser is true
     // For now, we'll just log it
     if (notifyUser) {
-      console.log(`[email-notification] Would send to ${currentUser.email}:`);
+      console.log(`[email-notification] Would send to ${userEmail}:`);
       console.log(`Subject: ${emailSubject}`);
       console.log(`Body: ${emailBody}`);
     }
