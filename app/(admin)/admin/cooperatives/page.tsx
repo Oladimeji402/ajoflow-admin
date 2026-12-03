@@ -9,7 +9,7 @@ import { useCachedQuery } from '@/lib/hooks/useCachedQuery';
 import { Breadcrumbs, SkeletonRows, StatusBadge, Tabs } from '@/components/admin/cooperatives/parts';
 
 const PAGE_SIZE = 10;
-type Status = 'pending' | 'active' | 'frozen' | 'rejected';
+type Status = 'pending' | 'changes_requested' | 'active' | 'frozen' | 'rejected';
 type Coop = {
     id: string; name: string; registration_no: string; state: string; status: Status | 'closed';
     created_at: string; member_count: number; recorded_total: number; document_count: number;
@@ -17,10 +17,10 @@ type Coop = {
 };
 
 const TABS: { key: Status; label: string }[] = [
-    { key: 'pending', label: 'Awaiting verification' }, { key: 'active', label: 'Active' }, { key: 'frozen', label: 'Frozen' }, { key: 'rejected', label: 'Rejected' },
+    { key: 'pending', label: 'Awaiting verification' }, { key: 'changes_requested', label: 'Waiting for applicant' }, { key: 'active', label: 'Active' }, { key: 'frozen', label: 'Frozen' }, { key: 'rejected', label: 'Rejected' },
 ];
-const TONE = { pending: 'amber', active: 'green', frozen: 'red', rejected: 'slate', closed: 'slate' } as const;
-const LABEL = { pending: 'Awaiting verification', active: 'Active', frozen: 'Frozen', rejected: 'Rejected', closed: 'Closed' } as const;
+const TONE = { pending: 'amber', changes_requested: 'amber', active: 'green', frozen: 'red', rejected: 'slate', closed: 'slate' } as const;
+const LABEL = { pending: 'Awaiting verification', changes_requested: 'Waiting for applicant', active: 'Active', frozen: 'Frozen', rejected: 'Rejected', closed: 'Closed' } as const;
 const ngn = (n: number) => `₦${Math.round(n).toLocaleString('en-NG')}`;
 const th = 'whitespace-nowrap px-4 py-2.5 text-left text-xs font-medium text-slate-500';
 const td = 'px-4 py-3 align-middle';

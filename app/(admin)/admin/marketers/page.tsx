@@ -18,6 +18,7 @@ import { buildReferralSignupUrl } from '@/lib/referrals/referral-code';
 import { AdminActionModal } from '@/components/admin/AdminActionModal';
 import { Modal } from '@/components/ui/Modal';
 import { Pagination, usePagedSlice } from '@/components/admin/Pagination';
+import { cachedFetch } from '@/lib/cached-fetch';
 
 type MarketerStatus = 'pending' | 'active' | 'rejected' | 'inactive';
 
@@ -112,9 +113,9 @@ export default function AdminMarketersPage() {
     setLoading(true);
     try {
       const [marketersRes, settingsRes, withdrawalsRes] = await Promise.all([
-        fetch('/api/admin/marketers', { cache: 'no-store' }),
-        fetch('/api/admin/marketers/commission', { cache: 'no-store' }),
-        fetch('/api/admin/marketers/withdrawals?status=all', { cache: 'no-store' }),
+        cachedFetch('/api/admin/marketers'),
+        cachedFetch('/api/admin/marketers/commission'),
+        cachedFetch('/api/admin/marketers/withdrawals?status=all'),
       ]);
       const [marketersJson, settingsJson, withdrawalsJson] = await Promise.all([
         marketersRes.json(),

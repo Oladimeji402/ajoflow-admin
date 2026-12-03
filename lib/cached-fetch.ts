@@ -25,3 +25,26 @@ export async function cachedFetch(url: string, ttlMs = 30_000): Promise<Response
 export function clearCachedFetch() {
   store.clear();
 }
+
+let installed = false;
+
+/**
+ * Wrap window.fetch ONCE so that any successful write (POST, PUT, PATCH, DELETE) to our own API clears the read cache.
+ * This is what makes it safe to cache the read-only loads on pages that also change data: after you act, the next load is fresh.
+ */
+export function installMutationInvalidation() {
+  if (installed || typeof window === 'undefined') return;
+  installed = true;
+  const original = window.fetch.bind(window);
+  window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
+    const res = await original(input, init);
+    try {
+      const method = (init?.method ?? (input instanceof Request ? input.method : 'GET')).toUpperCase();
+      if (method !== 'GET' && method !== 'HEAD' && res.ok) {
+        const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+        if (url.includes('/api/')) clearCachedFetch();
+      }
+    } catch { /* never let cache bookkeeping break a request */ }
+    return res;
+  };
+}

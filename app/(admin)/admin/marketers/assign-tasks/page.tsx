@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { ClipboardList, Loader2, Search } from 'lucide-react';
 import { useToast } from '@/components/ui/Toast';
 import { notifyError, notifySuccess } from '@/lib/toast';
+import { cachedFetch } from '@/lib/cached-fetch';
 
 type Marketer = {
   id: string;
@@ -45,8 +46,8 @@ export default function AdminAssignMarketerTasksPage() {
     setLoading(true);
     try {
       const [marketersRes, tasksRes] = await Promise.all([
-        fetch('/api/admin/marketers', { cache: 'no-store' }),
-        fetch('/api/admin/marketers/tasks?page=1&pageSize=30', { cache: 'no-store' }),
+        cachedFetch('/api/admin/marketers'),
+        cachedFetch('/api/admin/marketers/tasks?page=1&pageSize=30'),
       ]);
       const [marketersJson, tasksJson] = await Promise.all([marketersRes.json(), tasksRes.json()]);
       if (!marketersRes.ok) throw new Error(marketersJson.error || 'Failed to load marketers.');

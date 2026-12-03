@@ -13,6 +13,7 @@ import { notifyError, notifySuccess } from '@/lib/toast';
 import { useRefreshOnFocus } from '@/lib/hooks/useRefreshOnFocus';
 import { AdminActionModal } from '@/components/admin/AdminActionModal';
 import { BookOpen, CheckCircle2, XCircle, Mail, MessageSquare, Calendar, Pencil } from 'lucide-react';
+import { cachedFetch } from '@/lib/cached-fetch';
 
 const PASSBOOK_REALTIME_TABLES = ['profiles'];
 
@@ -118,9 +119,9 @@ export default function AdminPassbookPage() {
     const params = new URLSearchParams({ page: String(page), pageSize: String(ADMIN_PAGE_SIZE), status: statusFilter });
     if (debouncedSearch) params.set('search', debouncedSearch);
     const [usersRes, trendsRes, feeRes] = await Promise.all([
-      fetch(`/api/admin/passbook?${params.toString()}`, { cache: 'no-store' }),
-      fetch('/api/admin/passbook/trends?days=90', { cache: 'no-store' }),
-      fetch('/api/admin/passbook/fee', { cache: 'no-store' }),
+      cachedFetch(`/api/admin/passbook?${params.toString()}`),
+      cachedFetch('/api/admin/passbook/trends?days=90'),
+      cachedFetch('/api/admin/passbook/fee'),
     ]);
 
     const [usersJson, trendsJson, feeJson] = await Promise.all([

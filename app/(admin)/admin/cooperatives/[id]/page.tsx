@@ -15,8 +15,8 @@ const PAGE_SIZE = 10;
 type Doc = { id: string; kind: 'certificate' | 'bye_laws'; mime: string; size_bytes: number; sha256: string; created_at: string; url: string | null };
 type Detail = {
     group: {
-        id: string; name: string; registration_no: string; state: string; status: 'pending' | 'active' | 'frozen' | 'closed' | 'rejected';
-        rejection_reason: string | null; plan_name: string; plan_amount: number | string; plan_frequency: string; due_day: string;
+        id: string; name: string; registration_no: string; state: string; status: 'pending' | 'active' | 'frozen' | 'closed' | 'rejected' | 'changes_requested';
+        rejection_reason: string | null; review_note?: string | null; plan_name: string; plan_amount: number | string; plan_frequency: string; due_day: string;
         bank_name: string | null; bank_account_no: string | null; bank_account_name: string | null; created_at: string; verified_at: string | null;
     };
     creator: { name: string | null; email: string | null; phone: string | null; created_at: string; status: string } | null;
@@ -36,7 +36,7 @@ const dt = (iso: string) => new Date(iso).toLocaleString('en-NG', { day: 'numeri
 const d = (iso: string) => new Date(iso).toLocaleDateString('en-NG', { day: 'numeric', month: 'short', year: 'numeric' });
 const STATUS = {
     pending: { tone: 'amber', label: 'Awaiting verification' }, active: { tone: 'green', label: 'Active' }, frozen: { tone: 'red', label: 'Frozen' },
-    rejected: { tone: 'slate', label: 'Rejected' }, closed: { tone: 'slate', label: 'Closed' },
+    rejected: { tone: 'slate', label: 'Rejected' }, closed: { tone: 'slate', label: 'Closed' }, changes_requested: { tone: 'amber', label: 'Waiting for applicant' },
 } as const;
 const ROLE = { member: 'Member', admin: 'Admin', co_admin: 'Co-admin', fin_officer: 'Financial officer', auditor: 'Auditor' } as Record<string, string>;
 const ACTION = { cooperative_verify: 'Verified', cooperative_reject: 'Rejected', cooperative_freeze: 'Frozen', cooperative_unfreeze: 'Unfrozen' } as Record<string, string>;
@@ -47,6 +47,11 @@ const TEMPLATES: [string, string][] = [
     ['Bye-laws missing', 'The bye-laws are missing or incomplete. Please upload the full signed bye-laws.'],
     ['Account not in cooperative name', 'The bank account is not in the cooperative\'s name. Please use the cooperative\'s own account.'],
     ['Could not confirm registration', 'We could not confirm this registration with the Registrar.'],
+];
+const CHANGE_TEMPLATES: [string, string][] = [
+    ['Certificate unreadable', 'The registration certificate is not readable. Please upload a clear photo or PDF.'],
+    ['Wrong or missing page', 'The bye-laws are incomplete. Please upload every page, signed.'],
+    ['Number does not match', 'The registration number on the certificate does not match the number you entered. Upload the correct certificate, or register again with the right number.'],
 ];
 const DOC_LABEL = { certificate: 'Registration certificate', bye_laws: 'Bye-laws' } as const;
 const CHECKS = [
@@ -137,7 +142,7 @@ function Inner() {
     const activity = useCachedQuery<Page<ActivityRow>>(tab === 'activity' ? listKey('activity') : null, () => getJson(`/api/admin/cooperatives/${id}/activity?${qs}`));
 
     const [busy, setBusy] = useState(false);
-    const [dialog, setDialog] = useState<null | 'verify' | 'reject' | 'freeze' | 'unfreeze'>(null);
+    const [dialog, setDialog] = useState<null | 'verify' | 'reject' | 'changes' | 'freeze' | 'unfreeze'>(null);
     const [menu, setMenu] = useState(false);
     const [checks, setChecks] = useState<Record<CheckKey, boolean>>({ certificateMatches: false, registrarConfirmed: false, byeLawsReviewed: false, accountNameMatches: false });
     const [reason, setReason] = useState('');
@@ -221,9 +226,11 @@ function Inner() {
                         {g.status === 'pending' && (
                             <>
                                 <button className={btnDanger} onClick={() => setDialog('reject')}>Reject</button>
+                                <button className={btnOutline} onClick={() => setDialog('changes')}>Request changes</button>
                                 <button className={btnPrimary} onClick={() => setDialog('verify')} disabled={!hasBoth} title={hasBoth ? undefined : 'Both documents are required before this can be verified'}>Verify</button>
                             </>
                         )}
+                        {g.status === 'changes_requested' && <button className={btnDanger} onClick={() => setDialog('reject')}>Reject</button>}
                         {g.status === 'frozen' && <button className={btnPrimary} onClick={() => setDialog('unfreeze')}>Unfreeze</button>}
                         {g.status === 'active' && (
                             <div className="relative">
@@ -251,6 +258,7 @@ function Inner() {
                             </Callout>
                         )}
                         {g.status === 'rejected' && g.rejection_reason && <Callout tone="red" title="Rejected">{g.rejection_reason}</Callout>}
+                        {g.status === 'changes_requested' && <Callout tone="amber" title="Waiting for the applicant">{g.review_note ?? 'Changes were requested.'} It returns to your queue when they resubmit.</Callout>}
                         {detail.data.possibleDuplicates.length > 0 && (
                             <Callout tone="red" title="Possible duplicate">
                                 {detail.data.possibleDuplicates.map((x) => <span key={`${x.id}-${x.reason}`} className="block"><Link href={`/admin/cooperatives/${x.id}`} className="font-medium text-brand-primary hover:underline">{x.name}</Link> · {x.reason} · {x.status}</span>)}
@@ -473,6 +481,20 @@ function Inner() {
                     <div className="mt-5 flex justify-end gap-2">
                         <button className={btnOutline} onClick={() => setDialog(null)}>Cancel</button>
                         <button className={`${btn} bg-red-600 text-white hover:bg-red-700`} disabled={busy || reason.trim().length < 10} onClick={() => void act({ action: 'reject', reason: reason.trim() }, 'Application rejected.')}>{busy ? 'Working…' : 'Reject application'}</button>
+                    </div>
+                </Modal>
+            )}
+            {dialog === 'changes' && (
+                <Modal title="Request changes" description="The applicant sees this note and can replace their documents without registering again." onClose={() => setDialog(null)}>
+                    <select aria-label="Use a template" value="" onChange={(e) => { const t = CHANGE_TEMPLATES.find(([l]) => l === e.target.value); if (t) setReason(t[1]); }} className="mb-2 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-600">
+                        <option value="">Start from a template…</option>
+                        {CHANGE_TEMPLATES.map(([l]) => <option key={l} value={l}>{l}</option>)}
+                    </select>
+                    <textarea value={reason} onChange={(e) => setReason(e.target.value)} rows={4} maxLength={500} autoFocus placeholder="e.g. Please upload a clearer photo of the certificate." className="block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm placeholder:text-slate-400 focus:border-brand-primary focus:outline-none focus:ring-2 focus:ring-brand-primary/15" />
+                    <p className="mt-1 text-xs text-slate-400">{reason.trim().length}/500 · at least 10 characters</p>
+                    <div className="mt-5 flex justify-end gap-2">
+                        <button className={btnOutline} onClick={() => setDialog(null)}>Cancel</button>
+                        <button className={`${btn} bg-brand-primary text-white hover:bg-brand-primary-hover`} disabled={busy || reason.trim().length < 10} onClick={() => void act({ action: 'request_changes', note: reason.trim() }, 'Changes requested.')}>{busy ? 'Working…' : 'Send request'}</button>
                     </div>
                 </Modal>
             )}

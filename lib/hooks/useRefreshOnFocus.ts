@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { clearCachedFetch } from '@/lib/cached-fetch';
 
 type Options = {
   enabled?: boolean;
@@ -21,6 +22,7 @@ export function useRefreshOnFocus(onRefresh: () => void, options: Options = {}) 
       const now = Date.now();
       if (now - lastRefreshAt < minGapMs) return;
       lastRefreshAt = now;
+      clearCachedFetch(); // coming back to the tab means "check again"
       onRefresh();
     };
 

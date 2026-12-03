@@ -9,6 +9,7 @@ import { useRealtimeSubscription } from '@/lib/hooks/useRealtimeSubscription';
 import { useToast } from '@/components/ui/Toast';
 import { notifyError, notifySuccess } from '@/lib/toast';
 import { useRefreshOnFocus } from '@/lib/hooks/useRefreshOnFocus';
+import { cachedFetch } from '@/lib/cached-fetch';
 
 const USERS_REALTIME_TABLES = ['profiles'];
 
@@ -74,7 +75,7 @@ export default function AdminUsersPage() {
     if (debouncedSearch) params.set('search', debouncedSearch);
     if (roleFilter !== 'all') params.set('role', roleFilter);
     if (statusFilter !== 'all') params.set('status', statusFilter);
-    const usersRes = await fetch(`/api/admin/users?${params.toString()}`, { cache: 'no-store' });
+    const usersRes = await cachedFetch(`/api/admin/users?${params.toString()}`);
     const usersJson = await usersRes.json();
     if (!usersRes.ok) throw new Error(usersJson.error || 'Failed to load users.');
     setUsers(Array.isArray(usersJson.data) ? usersJson.data : []);

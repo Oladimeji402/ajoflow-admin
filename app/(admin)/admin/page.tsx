@@ -19,6 +19,7 @@ import { AdminPieChart } from '@/components/admin/charts/PieChart';
 import { AdminBarChart } from '@/components/admin/charts/BarChart';
 import { useRealtimeSubscription } from '@/lib/hooks/useRealtimeSubscription';
 import { useRefreshOnFocus } from '@/lib/hooks/useRefreshOnFocus';
+import { cachedFetch } from '@/lib/cached-fetch';
 
 const OVERVIEW_REALTIME_TABLES = ['payment_records', 'profiles', 'savings_schemes', 'passbook_payouts'];
 
@@ -175,10 +176,10 @@ export default function AdminOverviewPage() {
       const requestedDays = Math.max(Number(trendRange) || 30, 90);
 
       const [statsRes, trendsRes, breakdownRes, activityRes] = await Promise.all([
-        fetch('/api/admin/stats', { cache: 'no-store' }),
-        fetch(`/api/admin/stats/trends?days=${requestedDays}`, { cache: 'no-store' }),
-        fetch('/api/admin/stats/breakdown', { cache: 'no-store' }),
-        fetch('/api/admin/activity?limit=20', { cache: 'no-store' }),
+        cachedFetch('/api/admin/stats'),
+        cachedFetch(`/api/admin/stats/trends?days=${requestedDays}`),
+        cachedFetch('/api/admin/stats/breakdown'),
+        cachedFetch('/api/admin/activity?limit=20'),
       ]);
 
       const [statsJson, trendsJson, breakdownJson, activityJson] = await Promise.all([

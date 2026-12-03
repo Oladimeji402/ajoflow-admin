@@ -6,6 +6,7 @@ import { useToast } from '@/components/ui/Toast';
 import { notifyError, notifySuccess } from '@/lib/toast';
 import { getTodayDateInputValue } from '@/lib/ajo-schedule';
 import { ConfirmPopup } from '@/components/ui/ConfirmPopup';
+import { cachedFetch } from '@/lib/cached-fetch';
 
 type FestivePeriod = {
     id: string;
@@ -59,7 +60,7 @@ export default function AdminFestivePeriodsPage() {
     const load = async () => {
         setLoading(true);
         try {
-            const res = await fetch('/api/admin/festive-periods', { cache: 'no-store' });
+            const res = await cachedFetch('/api/admin/festive-periods');
             const json = await res.json();
             if (!res.ok) throw new Error(json.error);
             setPeriods(Array.isArray(json.data) ? json.data : []);

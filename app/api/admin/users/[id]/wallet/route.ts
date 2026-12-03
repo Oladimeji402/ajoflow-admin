@@ -122,145 +122,32 @@ export async function POST(request: Request, context: Context) {
       return NextResponse.json({ error: "User not found" }, { status: 404 });
     }
 
-    // Convert wallet_balance to number (it's stored as numeric in DB)
-    const currentBalance = Number(currentUser.wallet_balance || 0);
-    const userEmail = currentUser.email;
-    const newBalance = currentBalance; // freeze / unfreeze do not change the balance
-    let actionDescription: string;
-    let emailSubject: string;
-    let emailBody: string;
-
-    // Generate unique reference for this adjustment
-    const adjustmentRef = `ADJ-${Date.now()}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
-
-    switch (action) {
-      case "freeze": {
-        // TODO: Implement wallet freeze functionality
-        // This would require adding a wallet_frozen column to profiles table
-        // For now, we'll just log the intention
-        
-        actionDescription = `Wallet freeze requested: ${reason}`;
-        emailSubject = "Wallet Temporarily Frozen - AjoFlow";
-        emailBody = `
-Dear ${currentUser.name || "User"},
-
-Your AjoFlow wallet has been temporarily frozen by our admin team.
-
-Reason: ${reason}
-
-While your wallet is frozen, you will not be able to:
-- Fund your wallet
-- Make contributions to savings plans
-- Initiate any transactions
-
-Your current balance (₦${currentBalance.toLocaleString("en-NG")}) is safe and will remain in your account.
-
-If you have any questions, please contact our support team.
-
-Best regards,
-The AjoFlow Team
-        `.trim();
-
-        // For now, return a message indicating this feature is pending
-        return NextResponse.json({
-          success: false,
-          message: "Wallet freeze feature is not yet implemented. Use account suspension instead.",
-          data: {
-            userId,
-            action,
-            currentBalance,
-            alternativeAction: "suspend",
-            note: "Account suspension will prevent all transactions including wallet usage",
-          },
+    // Freeze / unfreeze. The database blocks every spend path of a frozen wallet; credits and admin corrections still work.
+    if (action === "freeze" || action === "unfreeze") {
+      const { data, error } = await adminSupabase.rpc("admin_wallet_freeze", { p_actor: adminId, p_user: userId, p_frozen: action === "freeze", p_reason: reason });
+      if (error) return serverErrorResponse(error);
+      const r = data as { ok?: boolean; code?: string } | null;
+      if (!r?.ok) {
+        const messages: Record<string, [number, string]> = {
+          forbidden: [403, "Only active admins can do this."], reason_too_short: [400, "Justification must be at least 10 characters."],
+          already_frozen: [409, "This wallet is already frozen."], not_frozen: [409, "This wallet is not frozen."], user_not_found: [404, "User not found."],
+        };
+        const [status, message] = messages[r?.code ?? ""] ?? [400, "That did not work."];
+        return NextResponse.json({ error: message, code: r?.code }, { status });
+      }
+      await logAdminAction({ adminId, action: `wallet_${action}`, targetType: "user", targetId: userId, before: { frozen: action !== "freeze" }, after: { frozen: action === "freeze" }, metadata: { reason } });
+      if (notifyUser) {
+        await adminSupabase.from("notifications").insert({
+          user_id: userId, type: "wallet_adjustment",
+          title: action === "freeze" ? "Your wallet is frozen" : "Your wallet is active again",
+          body: action === "freeze" ? "Our team froze your wallet while we look into your account. You can still receive money. Please contact support." : "Your wallet is active again. You can spend from it as normal.",
+          metadata: {},
         });
       }
-
-      case "unfreeze": {
-        // TODO: Implement wallet unfreeze functionality
-        
-        actionDescription = `Wallet unfreeze requested: ${reason}`;
-        emailSubject = "Wallet Unfrozen - AjoFlow";
-        emailBody = `
-Dear ${currentUser.name || "User"},
-
-Your AjoFlow wallet has been unfrozen by our admin team.
-
-Note: ${reason}
-
-You can now:
-- Fund your wallet
-- Make contributions to savings plans
-- Perform transactions normally
-
-Your balance: ₦${currentBalance.toLocaleString("en-NG")}
-
-Welcome back!
-
-Best regards,
-The AjoFlow Team
-        `.trim();
-
-        // For now, return a message indicating this feature is pending
-        return NextResponse.json({
-          success: false,
-          message: "Wallet unfreeze feature is not yet implemented. Use account unsuspend instead.",
-          data: {
-            userId,
-            action,
-            currentBalance,
-            alternativeAction: "unsuspend",
-            note: "Account unsuspension will restore all account functionality",
-          },
-        });
-      }
-
-      default:
-        return badRequestResponse("Invalid wallet action");
+      return NextResponse.json({ success: true, message: action === "freeze" ? "Wallet frozen. The user cannot spend from it." : "Wallet unfrozen." , data: { userId, action } });
     }
 
-    // Log admin action
-    await logAdminAction({
-      adminId,
-      action: `wallet_${action}`,
-      targetType: "user",
-      targetId: userId,
-      before: {
-        wallet_balance: currentBalance,
-      },
-      after: {
-        wallet_balance: newBalance,
-      },
-      metadata: {
-        action,
-        amount: amount || null,
-        reason,
-        reference: adjustmentRef,
-        notifyUser,
-        description: actionDescription,
-      },
-    });
-
-    // TODO: Send email notification to user if notifyUser is true
-    // For now, we'll just log it
-    if (notifyUser) {
-      console.log(`[email-notification] Would send to ${userEmail}:`);
-      console.log(`Subject: ${emailSubject}`);
-      console.log(`Body: ${emailBody}`);
-    }
-
-    return NextResponse.json({
-      success: true,
-      message: actionDescription,
-      data: {
-        userId,
-        action,
-        amount: amount || null,
-        previousBalance: currentBalance,
-        newBalance,
-        reference: adjustmentRef,
-        timestamp: new Date().toISOString(),
-      },
-    });
+    return badRequestResponse("Invalid wallet action");
   } catch (error) {
     console.error("[admin/users/wallet] Error:", error);
     return serverErrorResponse(error);

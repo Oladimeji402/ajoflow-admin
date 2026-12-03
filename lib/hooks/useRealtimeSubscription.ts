@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { RealtimeChannel, RealtimePostgresChangesPayload } from '@supabase/supabase-js';
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
+import { clearCachedFetch } from '@/lib/cached-fetch';
 
 type RealtimeEvent = {
   table: string;
@@ -41,6 +42,7 @@ export function useRealtimeSubscription(options?: UseRealtimeSubscriptionOptions
     let mounted = true;
 
     const onChange = (payload: RealtimePostgresChangesPayload<Record<string, unknown>>) => {
+      clearCachedFetch(); // something changed in the database: the next load must be fresh
       setRefreshTrigger((value) => value + 1);
       setLastEvent({
         table: payload.table,

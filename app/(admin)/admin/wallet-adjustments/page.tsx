@@ -5,6 +5,7 @@ import { useToast } from '@/components/ui/Toast';
 import { notifyError, notifySuccess } from '@/lib/toast';
 import { useCachedQuery } from '@/lib/hooks/useCachedQuery';
 import { Breadcrumbs, Callout, Panel, SkeletonRows, StatusBadge } from '@/components/admin/cooperatives/parts';
+import { cachedFetch } from '@/lib/cached-fetch';
 
 type Row = { id: string; user_name: string; direction: 'credit' | 'debit'; amount: number | string; reason: string; requested_by: string; requested_by_name: string; status: 'pending' | 'approved' | 'rejected'; decided_by_name: string | null; decided_at: string | null; reference: string; created_at: string };
 const ngn = (n: number | string) => `₦${Number(n).toLocaleString('en-NG')}`;
@@ -13,7 +14,7 @@ const when = (iso: string) => new Date(iso).toLocaleString('en-NG', { day: 'nume
 export default function WalletAdjustmentsPage() {
     const { showToast } = useToast();
     const q = useCachedQuery<{ me: string; rows: Row[]; available: boolean }>('wallet-adj', async () => {
-        const res = await fetch('/api/admin/wallet-adjustments', { cache: 'no-store' });
+        const res = await cachedFetch('/api/admin/wallet-adjustments');
         const json = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(json.error ?? 'Could not load adjustments.');
         return { me: json.data.me, rows: json.data.rows, available: json.available !== false };

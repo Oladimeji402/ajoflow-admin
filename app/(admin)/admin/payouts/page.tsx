@@ -7,6 +7,15 @@ import { LastSynced } from '@/components/admin/LastSynced';
 import { useRealtimeSubscription } from '@/lib/hooks/useRealtimeSubscription';
 import { useToast } from '@/components/ui/Toast';
 import { notifyError, notifySuccess } from '@/lib/toast';
+import { cachedFetch } from '@/lib/cached-fetch';
+
+/** True when the user's bank details changed in the last 72 hours: confirm with them before paying out. */
+function recentlyChanged(iso?: string | null): string | null {
+  if (!iso) return null;
+  const hours = (Date.now() - new Date(iso).getTime()) / 3_600_000;
+  if (hours < 0 || hours > 72) return null;
+  return hours < 1 ? 'less than an hour ago' : hours < 24 ? `${Math.floor(hours)} hour${Math.floor(hours) === 1 ? '' : 's'} ago` : `${Math.floor(hours / 24)} day${Math.floor(hours / 24) === 1 ? '' : 's'} ago`;
+}
 
 function toCurrency(value: number) {
   return `NGN ${Number(value).toLocaleString('en-NG')}`;
@@ -24,6 +33,7 @@ type PaymentHistoryRow = {
     phone?: string | null;
     bank_account?: string | null;
     bank_name?: string | null;
+    bank_details_changed_at?: string | null;
   };
   group_or_scheme: string;
   amount: number;
@@ -43,7 +53,7 @@ function PaymentHistoryTab() {
     const load = async () => {
       setLoading(true);
       try {
-        const res = await fetch('/api/admin/payment-history', { cache: 'no-store' });
+        const res = await cachedFetch('/api/admin/payment-history');
         const json = await res.json();
         if (res.ok) {
           setPayments(json.data.payments || []);
@@ -164,6 +174,9 @@ function PaymentHistoryTab() {
                       <>
                         <p className="text-xs font-semibold text-slate-600">{payment.user.bank_name || 'Bank'}</p>
                         <p className="text-xs font-mono text-slate-500">{payment.user.bank_account}</p>
+                        {recentlyChanged(payment.user.bank_details_changed_at) && (
+                          <p className="mt-1 inline-block rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800" title="Confirm with the user before paying out">Changed {recentlyChanged(payment.user.bank_details_changed_at)}</p>
+                        )}
                       </>
                     ) : (
                       <p className="text-xs text-slate-400">No bank details</p>
@@ -217,6 +230,7 @@ type ScheduleRow = {
     bank_account?: string | null;
     bank_name?: string | null;
     bank_account_name?: string | null;
+    bank_details_changed_at?: string | null;
   } | null;
 };
 
@@ -233,7 +247,7 @@ function SavingsScheduleTab() {
   useEffect(() => {
     const load = async () => {
       setLoading(true);
-      const res = await fetch('/api/admin/savings-schedule', { cache: 'no-store' });
+      const res = await cachedFetch('/api/admin/savings-schedule');
       const json = await res.json();
       if (res.ok) setRows(Array.isArray(json.data) ? json.data : []);
       setLoading(false);
@@ -392,6 +406,11 @@ function SavingsScheduleTab() {
                   <p className="text-sm font-bold text-brand-navy font-mono">{selected.profile?.bank_account || '—'}</p>
                   <p className="text-xs text-brand-gray">{selected.profile?.bank_account_name || selected.profile?.name || '—'}</p>
                 </div>
+                {recentlyChanged(selected.profile?.bank_details_changed_at) && (
+                  <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800">
+                    These bank details were changed {recentlyChanged(selected.profile?.bank_details_changed_at)}. Confirm with the user before you pay out.
+                  </p>
+                )}
               </div>
 
               <div className="space-y-3">

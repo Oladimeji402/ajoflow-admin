@@ -1,6 +1,7 @@
 'use client';
 
 import React, { ReactNode, useEffect, useState } from 'react';
+import { installMutationInvalidation } from '@/lib/cached-fetch';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
@@ -62,6 +63,8 @@ interface AdminLayoutProps {
 }
 
 export const AdminLayout = ({ children }: AdminLayoutProps) => {
+    useEffect(() => { installMutationInvalidation(); }, []);
+
     const pathname = usePathname();
     const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
     const [adminEmail, setAdminEmail] = useState('');

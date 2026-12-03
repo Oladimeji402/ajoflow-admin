@@ -11,6 +11,7 @@ type RateLimitResult =
   | { ok: true; remaining: number; reset: number }
   | { ok: false; remaining: number; reset: number; retryAfterSeconds: number };
 
+let warnedNoSharedStore = false;
 const memoryBuckets = new Map<string, { count: number; resetAt: number }>();
 
 function getRedis(): Redis | null {
@@ -88,6 +89,18 @@ export async function enforceRateLimit(
       reset: result.reset,
       retryAfterSeconds,
     };
+  }
+
+  // No shared store configured. In production this means limits are per server instance and easy to get around.
+  if (process.env.NODE_ENV === "production") {
+    if (!warnedNoSharedStore) {
+      warnedNoSharedStore = true;
+      console.error("[rate-limit] UPSTASH_REDIS_REST_URL / UPSTASH_REDIS_REST_TOKEN are not set. Limits only apply per server instance. Set them in Vercel.");
+    }
+    // Opt-in: refuse rather than run unprotected. Set RATE_LIMIT_STRICT=true once the Upstash variables are confirmed.
+    if (process.env.RATE_LIMIT_STRICT === "true") {
+      return { ok: false, remaining: 0, reset: Date.now() + 30_000, retryAfterSeconds: 30 };
+    }
   }
 
   return checkMemory(key, config);

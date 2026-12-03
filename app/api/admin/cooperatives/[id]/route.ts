@@ -91,15 +91,17 @@ const checklistSchema = z.object({
 const bodySchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("verify"), checklist: checklistSchema }),
   z.object({ action: z.literal("reject"), reason: z.string().trim().min(10, "Give the applicant a clear reason (at least 10 characters).").max(500) }),
+  z.object({ action: z.literal("request_changes"), note: z.string().trim().min(10, "Tell the applicant exactly what to fix (at least 10 characters).").max(500) }),
   z.object({ action: z.literal("freeze") }),
   z.object({ action: z.literal("unfreeze") }),
 ]);
 
 const TRANSITIONS = {
-  verify: { from: "pending", to: "active" },
-  reject: { from: "pending", to: "rejected" },
-  freeze: { from: "active", to: "frozen" },
-  unfreeze: { from: "frozen", to: "active" },
+  verify: { from: ["pending"], to: "active" },
+  reject: { from: ["pending", "changes_requested"], to: "rejected" },
+  request_changes: { from: ["pending"], to: "changes_requested" },
+  freeze: { from: ["active"], to: "frozen" },
+  unfreeze: { from: ["frozen"], to: "active" },
 } as const;
 
 /**
@@ -133,27 +135,34 @@ export async function PATCH(request: Request, ctx: Ctx) {
     const patch: Record<string, unknown> = { status: t.to };
     if (input.action === "verify") { patch.verified_at = new Date().toISOString(); patch.verified_by = auth.user.id; patch.rejection_reason = null; }
     if (input.action === "reject") patch.rejection_reason = input.reason;
+    if (input.action === "request_changes") { patch.review_note = input.note; patch.changes_requested_at = new Date().toISOString(); }
 
     // Compare-and-set: only change the row if it is still in the expected state (two admins cannot both act).
-    const { data, error } = await db.from("coop_groups").update(patch).eq("id", id).eq("status", t.from).select("id, name, status, created_by").maybeSingle();
+    const { data, error } = await db.from("coop_groups").update(patch).eq("id", id).in("status", [...t.from]).select("id, name, status, created_by").maybeSingle();
     if (error) return serverErrorResponse(error);
-    if (!data) return NextResponse.json({ error: `This cooperative is no longer ${t.from}. Refresh the page.` }, { status: 409 });
+    if (!data) return NextResponse.json({ error: "This cooperative was just changed by someone else. Refresh the page." }, { status: 409 });
 
     await logAdminAction({
       adminId: auth.user.id,
       action: `cooperative_${input.action}`,
       targetType: "coop_group",
       targetId: id,
-      before: { status: t.from },
+      before: { status: t.from.join(" or ") },
       after: { status: t.to },
       metadata: {
         name: data.name,
         ...(input.action === "reject" ? { reason: input.reason } : {}),
+        ...(input.action === "request_changes" ? { note: input.note } : {}),
         ...(input.action === "verify" ? { checklist: input.checklist } : {}),
       },
     });
 
     // Tell the applicant. A failed notification must never undo the decision.
+    if (input.action === "request_changes") {
+      const body = `${data.name}: ${input.note} Open the cooperative to replace your documents and send it back.`;
+      await db.from("notifications").insert({ user_id: data.created_by, type: "coop_group_verification", title: "Changes needed on your cooperative application", body, metadata: { href: `/cooperatives/${id}/update`, groupId: id } });
+      await emailUsers([data.created_by], { title: "Changes needed on your cooperative application", body, href: `/cooperatives/${id}/update` });
+    }
     if (input.action === "verify" || input.action === "reject") {
       const { error: nErr } = await db.from("notifications").insert({
         user_id: data.created_by,

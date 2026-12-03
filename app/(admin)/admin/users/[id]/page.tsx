@@ -24,6 +24,7 @@ import { UserNotesAndFlagsSection } from '@/components/admin/UserNotesAndFlagsSe
 import { FlagType } from '@/components/admin/UserFlagBadge';
 import { AdminActionModal } from '@/components/admin/AdminActionModal';
 import { Modal } from '@/components/ui/Modal';
+import { cachedFetch } from '@/lib/cached-fetch';
 
 type TabId = 'overview' | 'money' | 'risk';
 
@@ -138,7 +139,7 @@ export default function AdminUserDetailPage() {
   const { showToast } = useToast();
 
   const loadUser = useCallback(async () => {
-    const res = await fetch(`/api/admin/users/${id}`, { cache: 'no-store' });
+    const res = await cachedFetch(`/api/admin/users/${id}`);
     const json = await res.json();
     if (!res.ok) throw new Error(json.error || 'Failed to load user.');
     setUser(json.data as UserDetail);
@@ -148,7 +149,7 @@ export default function AdminUserDetailPage() {
     );
 
     try {
-      const flagsRes = await fetch(`/api/admin/users/${id}/flags?active=true`, { cache: 'no-store' });
+      const flagsRes = await cachedFetch(`/api/admin/users/${id}/flags?active=true`);
       const flagsJson = await flagsRes.json();
       if (flagsRes.ok && flagsJson.data?.activeFlags) {
         setActiveFlags(flagsJson.data.activeFlags);

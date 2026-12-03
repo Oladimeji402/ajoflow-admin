@@ -11,6 +11,7 @@ import { notifyError, notifySuccess } from '@/lib/toast';
 import { formatNigeriaPhoneE164, isValidNigeriaPhoneLocal, normalizeNigeriaPhoneLocalInput, parseNigeriaPhoneToLocal } from '@/lib/phone';
 import { ConfirmPopup } from '@/components/ui/ConfirmPopup';
 import { useRefreshOnFocus } from '@/lib/hooks/useRefreshOnFocus';
+import { cachedFetch } from '@/lib/cached-fetch';
 
 const SETTINGS_REALTIME_TABLES = ['payment_records', 'payouts', 'profiles'];
 const inputClassName = 'h-11 w-full rounded-xl border border-slate-200/80 bg-white px-3 text-sm text-brand-navy shadow-sm transition-all duration-200 placeholder:text-slate-400 hover:border-slate-300 hover:shadow focus:border-brand-primary/60 focus:outline-none focus:ring-4 focus:ring-brand-primary/15';
@@ -121,9 +122,9 @@ export default function AdminSettingsPage() {
       setPhone(parseNigeriaPhoneToLocal(adminProfile.phone));
 
       const [activityRes, statsRes, failedTxRes] = await Promise.all([
-        fetch('/api/admin/activity?limit=30', { cache: 'no-store' }),
-        fetch('/api/admin/stats', { cache: 'no-store' }),
-        fetch('/api/admin/transactions?status=failed&page=1&pageSize=100', { cache: 'no-store' }),
+        cachedFetch('/api/admin/activity?limit=30'),
+        cachedFetch('/api/admin/stats'),
+        cachedFetch('/api/admin/transactions?status=failed&page=1&pageSize=100'),
       ]);
 
       const [activityJson, statsJson, failedTxJson] = await Promise.all([

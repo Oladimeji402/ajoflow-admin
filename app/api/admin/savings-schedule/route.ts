@@ -51,7 +51,8 @@ export async function GET() {
           phone,
           bank_account,
           bank_name,
-          bank_account_name
+          bank_account_name,
+          bank_details_changed_at
         )
       `)
       .neq("status", "cancelled")

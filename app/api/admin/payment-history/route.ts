@@ -16,7 +16,7 @@ export async function GET() {
     const { data: passbookPayouts, error: payoutsError } = await adminClient
       .from("passbook_payouts")
       .select(
-        "id, user_id, scheme_id, amount, period_label, paid_at, created_at, notes, profiles:user_id!inner(id, name, email, phone, bank_account, bank_name), schemes:scheme_id(id, name)",
+        "id, user_id, scheme_id, amount, period_label, paid_at, created_at, notes, profiles:user_id!inner(id, name, email, phone, bank_account, bank_name, bank_details_changed_at), schemes:scheme_id(id, name)",
       )
       .order("created_at", { ascending: false });
 
@@ -39,6 +39,7 @@ export async function GET() {
         phone: string | null;
         bank_account: string | null;
         bank_name: string | null;
+        bank_details_changed_at: string | null;
       } | null;
       schemes: { id: string; name: string } | null;
     };

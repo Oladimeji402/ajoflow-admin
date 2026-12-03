@@ -13,6 +13,7 @@ import { useToast } from '@/components/ui/Toast';
 import { notifyError, notifySuccess } from '@/lib/toast';
 import { ConfirmPopup } from '@/components/ui/ConfirmPopup';
 import { useRefreshOnFocus } from '@/lib/hooks/useRefreshOnFocus';
+import { cachedFetch } from '@/lib/cached-fetch';
 
 const TRANSACTIONS_REALTIME_TABLES = ['payment_records'];
 
@@ -154,7 +155,7 @@ export default function AdminTransactionsPage() {
       params.set('page', String(page));
       params.set('pageSize', String(ADMIN_PAGE_SIZE));
       params.set('summary', '1');
-      const res = await fetch(`/api/admin/transactions?${params.toString()}`, { cache: 'no-store' });
+      const res = await cachedFetch(`/api/admin/transactions?${params.toString()}`);
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || 'Failed to load transactions.');
       const nextRows: TxRow[] = Array.isArray(json.data) ? json.data : [];
@@ -250,7 +251,7 @@ export default function AdminTransactionsPage() {
       params.set('pageSize', '100');
       for (let p = 1; p <= 500; p += 1) {
         params.set('page', String(p));
-        const res = await fetch(`/api/admin/transactions?${params.toString()}`, { cache: 'no-store' });
+        const res = await cachedFetch(`/api/admin/transactions?${params.toString()}`);
         const json = await res.json();
         if (!res.ok) throw new Error(json.error || 'Export failed.');
         const chunk: TxRow[] = Array.isArray(json.data) ? json.data : [];

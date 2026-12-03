@@ -18,6 +18,7 @@ import { buildReferralSignupUrl } from '@/lib/referrals/referral-code';
 import { AdminActionModal } from '@/components/admin/AdminActionModal';
 import { Pagination, ADMIN_PAGE_SIZE } from '@/components/admin/Pagination';
 import { Modal } from '@/components/ui/Modal';
+import { cachedFetch } from '@/lib/cached-fetch';
 
 type TabId = 'overview' | 'referrals' | 'tasks';
 
@@ -116,11 +117,11 @@ export default function AdminMarketerDetailPage() {
     setLoading(true);
     try {
       const [marketerRes, referralsRes, tasksRes] = await Promise.all([
-        fetch(`/api/admin/marketers/${id}`, { cache: 'no-store' }),
+        cachedFetch(`/api/admin/marketers/${id}`),
         fetch(`/api/admin/marketers/${id}/referrals?page=${referralPage}&pageSize=${ADMIN_PAGE_SIZE}&status=${statusFilter}`, {
           cache: 'no-store',
         }),
-        fetch(`/api/admin/marketers/${id}/tasks`, { cache: 'no-store' }),
+        cachedFetch(`/api/admin/marketers/${id}/tasks`),
       ]);
 
       const [marketerJson, referralsJson, tasksJson] = await Promise.all([
@@ -144,7 +145,7 @@ export default function AdminMarketerDetailPage() {
       });
 
       if (m.passport_path) {
-        const passRes = await fetch(`/api/admin/marketers/${id}/passport-url`, { cache: 'no-store' });
+        const passRes = await cachedFetch(`/api/admin/marketers/${id}/passport-url`);
         const passJson = await passRes.json();
         if (passRes.ok) setPassportUrl(passJson.data?.url ?? null);
       } else {
